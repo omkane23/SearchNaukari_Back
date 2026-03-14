@@ -3,10 +3,8 @@ const db = require("../config/db");
 // ============================================
 // SAVE JOB
 // ============================================
-
 exports.saveJob = async (req, res) => {
   try {
-
     const {
       website_id,
       api_job_id,
@@ -28,9 +26,7 @@ exports.saveJob = async (req, res) => {
       upload_file
     } = req.body;
 
-    // ===============================
     // Basic validation
-    // ===============================
     if (!job_title || !organization_name) {
       return res.status(400).json({
         success: false,
@@ -38,9 +34,6 @@ exports.saveJob = async (req, res) => {
       });
     }
 
-    // ===============================
-    // Insert job
-    // ===============================
     const [result] = await db.query(
       `
       INSERT INTO jobs (
@@ -89,9 +82,6 @@ exports.saveJob = async (req, res) => {
       ]
     );
 
-    // ===============================
-    // Success response
-    // ===============================
     res.status(201).json({
       success: true,
       message: "Job created successfully",
@@ -99,29 +89,30 @@ exports.saveJob = async (req, res) => {
     });
 
   } catch (error) {
-
     console.error("Save Job Error:", error);
 
     res.status(500).json({
       success: false,
       message: "Failed to save job"
     });
-
   }
 };
 
+
+// ============================================
+// GET ACTIVE JOBS (FILTER EXPIRED JOBS)
+// ============================================
 exports.getJobs = async (req, res) => {
   try {
-    // 1. Pagination
+
     const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
+    const limit = parseInt(req.query.limit) || 1000;
     const offset = (page - 1) * limit;
 
-    // 2. Date filters
     const { start_date, end_date, website_id } = req.query;
 
-
-    let whereClause = "WHERE 1=1";
+    // Default filter: only show active jobs
+    let whereClause = "WHERE last_date >= CURDATE()";
     const params = [];
 
     if (start_date) {
@@ -130,31 +121,28 @@ exports.getJobs = async (req, res) => {
     }
 
     if (end_date) {
-      whereClause += " AND start_date <= ?";
+      whereClause += " AND last_date <= ?";
       params.push(end_date);
     }
+
     if (website_id) {
       whereClause += " AND website_id = ?";
       params.push(website_id);
     }
 
-    // 3. Total count
+    // Count total records
     const [[countResult]] = await db.query(
-      `
-      SELECT COUNT(*) as total
-      FROM jobs
-      ${whereClause}
-      `,
+      `SELECT COUNT(*) AS total FROM jobs ${whereClause}`,
       params
     );
 
     const totalRecords = countResult.total;
     const totalPages = Math.ceil(totalRecords / limit);
 
-    // 4. Fetch paginated data
+    // Fetch jobs
     const [jobs] = await db.query(
       `
-      SELECT 
+      SELECT
         id,
         website_id,
         api_job_id,
@@ -172,13 +160,12 @@ exports.getJobs = async (req, res) => {
         updated_at
       FROM jobs
       ${whereClause}
-      ORDER BY RAND()
+      ORDER BY created_at DESC
       LIMIT ? OFFSET ?
       `,
       [...params, limit, offset]
     );
 
-    // 5. Response
     res.status(200).json({
       success: true,
       data: jobs,
@@ -194,6 +181,7 @@ exports.getJobs = async (req, res) => {
 
   } catch (error) {
     console.error("Get Jobs Error:", error);
+
     res.status(500).json({
       success: false,
       message: "Failed to fetch jobs"
@@ -203,11 +191,14 @@ exports.getJobs = async (req, res) => {
 
 
 
+// ============================================
+// GET JOB BY ID
+// ============================================
 exports.getJobById = async (req, res) => {
   try {
+
     const { id } = req.params;
 
-    // 1. Validate ID
     if (!id || isNaN(id)) {
       return res.status(400).json({
         success: false,
@@ -215,10 +206,9 @@ exports.getJobById = async (req, res) => {
       });
     }
 
-    // 2. Fetch job
     const [rows] = await db.query(
       `
-      SELECT 
+      SELECT
         id,
         website_id,
         api_job_id,
@@ -247,7 +237,6 @@ exports.getJobById = async (req, res) => {
       [id]
     );
 
-    // 3. Not found
     if (rows.length === 0) {
       return res.status(404).json({
         success: false,
@@ -255,7 +244,6 @@ exports.getJobById = async (req, res) => {
       });
     }
 
-    // 4. Success
     res.status(200).json({
       success: true,
       data: rows[0]
@@ -263,9 +251,55 @@ exports.getJobById = async (req, res) => {
 
   } catch (error) {
     console.error("Get Job By ID Error:", error);
+
     res.status(500).json({
       success: false,
       message: "Failed to fetch job details"
     });
+  }
+};
+
+
+// ============================================
+// DELETE JOB
+// ============================================
+exports.deleteJob = async (req, res) => {
+  try {
+
+    const { id } = req.params;
+
+    if (!id || isNaN(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid job id"
+      });
+    }
+
+    const [result] = await db.query(
+      `DELETE FROM jobs WHERE id = ?`,
+      [id]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Job not found"
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Job deleted successfully"
+    });
+
+  } catch (error) {
+
+    console.error("Delete Job Error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to delete job"
+    });
+
   }
 };

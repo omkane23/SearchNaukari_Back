@@ -9,7 +9,10 @@ router.get("/", jobsController.getJobs);
 router.get("/:id", jobsController.getJobById);
 
 // Job list
-router.post("/save-job", jobsController.saveJob);//small error aughad ahe, now working wait
+router.post("/save-job", jobsController.saveJob);
+
+router.delete("/:id", jobsController.deleteJob);
+
 
 
 module.exports = router;
