@@ -115,6 +115,59 @@ exports.getActiveVideos = async (req, res) => {
 
 
 // ============================================
+// UPDATE VIDEO  ← NEW
+// ============================================
+exports.updateVideo = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { title, youtube_url, badge, badge_color } = req.body;
+
+    if (!id || isNaN(id)) {
+      return res.status(400).json({ success: false, message: "Invalid video ID" });
+    }
+
+    if (!title || !youtube_url) {
+      return res.status(400).json({
+        success: false,
+        message: "Title and YouTube URL are required",
+      });
+    }
+
+    const videoId = extractYouTubeId(youtube_url);
+    if (!videoId) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid YouTube URL",
+      });
+    }
+
+    const [result] = await db.query(
+      `UPDATE youtube_videos
+       SET title = ?, youtube_url = ?, badge = ?, badge_color = ?, updated_at = NOW()
+       WHERE id = ?`,
+      [
+        title.trim(),
+        youtube_url.trim(),
+        badge?.trim() || null,
+        badge_color?.trim() || "#003366",
+        id,
+      ]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ success: false, message: "Video not found" });
+    }
+
+    res.status(200).json({ success: true, message: "Video updated successfully" });
+
+  } catch (error) {
+    console.error("Update Video Error:", error);
+    res.status(500).json({ success: false, message: "Failed to update video" });
+  }
+};
+
+
+// ============================================
 // TOGGLE ACTIVE / INACTIVE
 // ============================================
 exports.toggleVideo = async (req, res) => {

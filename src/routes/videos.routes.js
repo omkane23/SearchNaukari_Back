@@ -1,14 +1,15 @@
 const express = require("express");
 const router  = express.Router();
 const videosController = require("../controllers/videos.controller");
- 
-// Public — anyone can fetch active videos (for the public job portal)
+
+// Public — no login needed
 router.get("/active", videosController.getActiveVideos);
- 
-// Admin — requires login (protected by your token in frontend)
-router.get("/",          videosController.getAllVideos);
-router.post("/",         videosController.addVideo);
-router.patch("/:id/toggle", videosController.toggleVideo);
-router.delete("/:id",    videosController.deleteVideo);
- 
+
+// Admin — protected by token in frontend
+router.get("/",              videosController.getAllVideos);
+router.post("/",             videosController.addVideo);
+router.put("/:id",           videosController.updateVideo);   // ← NEW: edit all 4 fields
+router.patch("/:id/toggle",  videosController.toggleVideo);
+router.delete("/:id",        videosController.deleteVideo);
+
 module.exports = router;
