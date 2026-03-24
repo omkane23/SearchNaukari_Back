@@ -321,3 +321,62 @@ exports.deleteJob = async (req, res) => {
     });
   }
 };
+// ✅ ADD THIS to jobs.controller.js
+
+exports.updateJob = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!id || isNaN(id)) {
+      return res.status(400).json({ success: false, message: "Invalid job id" });
+    }
+
+    const {
+      website_id, job_title, job_role, job_description,
+      organization_name, job_category, job_type, job_status,
+      location, qualification, age_limit, total_vacancies,
+      start_date, last_date, apply_link, source_website, upload_file,
+    } = req.body;
+
+    if (!job_title || !organization_name) {
+      return res.status(400).json({ success: false, message: "Job title and organization name are required" });
+    }
+
+    // ✅ Wrap upload_file as valid JSON (DB constraint: json_valid)
+    let uploadFileValue = null;
+    if (upload_file && upload_file.trim() !== "") {
+      try {
+        JSON.parse(upload_file);
+        uploadFileValue = upload_file;
+      } catch {
+        uploadFileValue = JSON.stringify({ doc_1: upload_file.trim() });
+      }
+    }
+
+    const [result] = await db.query(
+      `UPDATE jobs SET
+        website_id = ?, job_title = ?, job_role = ?, job_description = ?,
+        organization_name = ?, job_category = ?, job_type = ?, job_status = ?,
+        location = ?, qualification = ?, age_limit = ?, total_vacancies = ?,
+        start_date = ?, last_date = ?, apply_link = ?, source_website = ?,
+        upload_file = ?, updated_at = NOW()
+       WHERE id = ?`,
+      [
+        website_id || null, job_title, job_role || null, job_description || null,
+        organization_name, job_category || null, job_type || null, job_status || "Active",
+        location || null, qualification || null, age_limit || null, total_vacancies || null,
+        start_date || null, last_date || null, apply_link || null, source_website || null,
+        uploadFileValue, id,
+      ]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ success: false, message: "Job not found" });
+    }
+
+    res.status(200).json({ success: true, message: "Job updated successfully" });
+
+  } catch (error) {
+    console.error("Update Job Error:", error);
+    res.status(500).json({ success: false, message: "Failed to update job", error: error.message });
+  }
+};

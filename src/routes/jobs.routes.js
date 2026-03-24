@@ -12,6 +12,7 @@ router.get("/:id", jobsController.getJobById);
 router.post("/save-job", jobsController.saveJob);
 
 router.delete("/:id", jobsController.deleteJob);
+router.put("/:id", jobsController.updateJob);
 
 
 
